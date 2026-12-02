@@ -453,7 +453,7 @@ function cutZh(s,max){
   if(!out)out=s.slice(0,max);
   return out+'…';
 }
-var EXTDICT=null,DICTP=0,DICTQ=[];
+var EXTDICT=null,DICTP=0,DICTQ=[],DICTBAD=0;
 function needDict(){return !!(DATA&&DATA.split&&!EXTDICT)}
 function loadDict(cb){
   if(!needDict()){if(cb)try{cb()}catch(e){}return}
@@ -465,7 +465,11 @@ function loadDict(cb){
     EXTDICT=j||{};DICTP=0;
     var q=DICTQ.slice();DICTQ=[];
     for(var i=0;i<q.length;i++){try{q[i]()}catch(e){}}
-  },function(){DICTP=0;DICTQ=[]});
+  },function(){
+    DICTP=0;DICTBAD=1;
+    var q2=DICTQ.slice();DICTQ=[];
+    for(var k=0;k<q2.length;k++){try{q2[k]()}catch(e){}}
+  });
 }
 function dictOf(word){
   var w=String(word||'').toLowerCase().replace(/^['’-]+|['’-]+$/g,'');
@@ -514,6 +518,7 @@ function showLookup(el){
   var d=dictOf(w);
   if(d){tipAt(LP.x,LP.y,d.w,d.zh);return}
   if(needDict()){
+    if(DICTBAD){tipAt(LP.x,LP.y,w,'词典没下载下来 · 连网后重开一次');return}
     tipAt(LP.x,LP.y,w,'词典加载中…');
     loadDict(function(){showLookup(el)});
     return;
