@@ -53,6 +53,22 @@ main{max-width:760px;margin:0 auto;padding:14px 14px calc(48px + env(safe-area-i
 .badge.grey{background:#efece4;color:var(--ink3)}
 .badge.warn{background:#fdf1dc;color:#a46318}
 .badge.part{background:#fdf1dc;color:#a46318}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-left:8px;vertical-align:1px;background:#bdb7a9;box-shadow:0 0 0 2px rgba(0,0,0,.03)}
+.dot.y{background:#e0a33a}
+.dot.g{background:#4f9c6d}
+.wsrow{display:flex;align-items:center;gap:10px;margin-top:9px;font-size:13.5px}
+.wsrow .wn{flex:0 0 78px;color:var(--ink2)}
+.wsbar{flex:1;height:8px;border-radius:99px;background:#efece4;overflow:hidden}
+.wsbar i{display:block;height:100%;border-radius:99px;background:#d98b4a}
+.wsrow b{flex:0 0 62px;text-align:right;font-weight:700}
+.wcard{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:9px}
+.wcard .wt{font-size:13px;color:var(--ink3);display:flex;gap:8px;align-items:center}
+.wcard .wt .tag{background:#f3e6dc;color:#8d5228;border-radius:6px;padding:1px 6px;font-size:11.5px}
+.wcard .wq{font-size:14px;margin-top:6px;line-height:1.55}
+.wcard .wans{font-size:13.5px;margin-top:6px}
+.wcard .wans .bad{color:var(--bad);font-weight:700}
+.wcard .wans .good{color:var(--good);font-weight:700}
+.wcard .wexp{font-size:13px;color:var(--ink2);margin-top:6px;line-height:1.55}
 .tag{display:inline-block;font-size:11px;padding:1px 8px;border-radius:999px;background:#efece4;color:var(--ink2)}
 .reader-head{margin-bottom:12px}
 .reader-title{font-size:21px;font-weight:800;line-height:1.35;margin:2px 0 6px}
@@ -526,6 +542,77 @@ function stubbornList(){
   out.sort(function(a,b){return b.b-a.b});
   return out.map(function(x){return x.w});
 }
+function wrongItems(){
+  var out=[];
+  DATA.passages.forEach(function(p){
+    var st=S.passages[p.id]||{},ans=st.ans||{};
+    if(p.type==='cloze'){
+      (p.blanks||[]).forEach(function(b,i){
+        var k='b'+(b.n||(i+1)),v=ans[k];
+        if(v===undefined||v===null)return;
+        if(v===b.answer)return;
+        out.push({pid:p.id,title:p.title,no:'第 '+b.n+' 空',type:'完形',q:(p.paras||[]).join(' ').replace(/\{\{(\d+)\}\}/g,function(_,n){return '___'+n+'___'}).slice(0,120),my:b.options[v],ans:b.options[b.answer],zh:b.zh,exp:b.exp});
+      });
+    }else{
+      (p.questions||[]).forEach(function(q,i){
+        var v=ans[i];
+        if(v===undefined||v===null)return;
+        if(v===q.answer)return;
+        out.push({pid:p.id,title:p.title,no:'第 '+(i+1) +' 题',type:q.type||'理解',q:q.q,my:(q.options||[])[v],ans:(q.options||[])[q.answer],zh:q.zh,exp:q.exp});
+      });
+    }
+  });
+  return out;
+}
+function typeStats(){
+  var m={},order=[];
+  function add(t,ok){
+    t=t||'理解';
+    if(!m[t]){m[t]={n:0,w:0};order.push(t)}
+    m[t].n++;if(!ok)m[t].w++;
+  }
+  DATA.passages.forEach(function(p){
+    var st=S.passages[p.id]||{},ans=st.ans||{};
+    if(p.type==='cloze'){
+      (p.blanks||[]).forEach(function(b,i){var v=ans['b'+(b.n||(i+1))];if(v===undefined||v===null)return;add('完形',v===b.answer)});
+    }else{
+      (p.questions||[]).forEach(function(q,i){var v=ans[i];if(v===undefined||v===null)return;add(q.type||'理解',v===q.answer)});
+    }
+  });
+  return order.map(function(t){return {type:t,n:m[t].n,w:m[t].w}}).filter(function(x){return x.n>0}).sort(function(a,b){return (b.w/b.n)-(a.w/a.n)||b.w-a.w});
+}
+function wrongHTML(){
+  var items=wrongItems(),ts=typeStats();
+  var n=0,w=0;
+  ts.forEach(function(x){n+=x.n;w+=x.w});
+  var head='<div class="row" style="margin-bottom:6px"><div><p class="h1" style="font-size:20px">错题本</p><p class="sub">'+(n?('已答 '+n+' 题 · 错 '+w+' 题 · 正确率 '+Math.round((n-w)/n*100)+'%'):'还没有答过题')+'</p></div><div class="spacer"></div></div>';
+  if(!n)return head+'<div class="card"><div class="sub">先去做一篇阅读，答完这里会自动记账：错在哪一题、错在哪一类题型。</div></div>';
+  var bars=ts.map(function(x){
+    var r=Math.round(x.w/x.n*100);
+    return '<div class="wsrow"><span class="wn">'+esc(x.type)+'</span><span class="wsbar"><i style="width:'+Math.max(4,r)+'%"></i></span><b>'+x.w+'/'+x.n+'</b></div>';
+  }).join('');
+  var worst=ts.filter(function(x){return x.w>0}).slice(0,2).map(function(x){return x.type}).join('、');
+  var byArt={},ord=[];
+  items.forEach(function(it){
+    if(!byArt[it.pid]){byArt[it.pid]={title:it.title,list:[]};ord.push(it.pid)}
+    byArt[it.pid].list.push(it);
+  });
+  var list=ord.map(function(pid){
+    var g=byArt[pid];
+    return '<div class="sec-title" style="margin-top:14px"><span>'+esc(g.title)+'</span><span class="muted">错 '+g.list.length+' 题</span></div>'+
+      g.list.map(function(it){
+        return '<div class="wcard"><div class="wt"><span class="tag">'+esc(it.type)+'</span><span>'+esc(it.no)+'</span></div>'+
+        '<div class="wq">'+esc(it.q)+'</div>'+
+        '<div class="wans">你选：<span class="bad">'+esc(it.my||'—')+'</span><br>正确：<span class="good">'+esc(it.ans||'')+'</span>'+(it.zh?'<div class="muted" style="margin-top:4px;font-size:12.5px">'+esc(it.zh)+'</div>':'')+'</div>'+
+        (it.exp?'<div class="wexp">'+esc(it.exp)+'</div>':'')+
+        '<button class="btn grey block wjump" data-pid="'+it.pid+'" style="margin-top:8px;min-height:34px;font-size:13px">回到这篇文章重做</button></div>';
+      }).join('');
+  }).join('');
+  return head+
+    '<div class="card"><div class="row"><span style="font-weight:700">按题型看，哪一类最容易错</span></div><div class="muted" style="font-size:12.5px;margin-top:4px">右边是「错 / 已答」，条越长错得越多</div>'+bars+
+    (worst?'<div class="wexp" style="margin-top:10px">最需要补的是：<b>'+esc(worst)+'</b>。这类的解法是先在原文找到依据句，再逐项排除，不要凭印象选。</div>':'')+'</div>'+
+    list;
+}
 var state={screen:'home',reading:null,review:null};
 function render(){
   try{tipHide()}catch(e){}
@@ -533,6 +620,7 @@ function render(){
   if(state.screen==='home')app.innerHTML=homeHTML();
   else if(state.screen==='read')app.innerHTML=readHTML();
   else if(state.screen==='review')app.innerHTML=reviewHTML();
+  else if(state.screen==='wrong')app.innerHTML=wrongHTML();
   bind();
 }
 function heroHTML(){
@@ -544,7 +632,8 @@ function heroHTML(){
   '<div class="stats"><div class="stat"><b>'+c.due+'</b><small>待复习</small></div><div class="stat"><b>'+c.seen+'<span style="font-size:12px;color:var(--ink3)">/'+c.total+'</span></b><small>已见过</small></div><div class="stat"><b>'+sb.length+'</b><small>顽固词</small></div></div>'+
   '<div class="today">今日已复习 <b>'+ds.r+'</b> 词 · 正确率 <b>'+(ds.r?Math.round(ds.ok/ds.r*100):0)+'%</b>'+(sd>1?' · 连续 <b>'+sd+'</b> 天':'')+'</div>'+
   '<div class="row" style="margin-top:14px;gap:8px"><button class="btn" id="btn-next" style="flex:1">开始今日阅读</button><button class="btn soft" id="btn-review" style="flex:1"'+(rn?'':' disabled')+'>'+(rn?'复习 '+rn+' 词':'今天没有到期词')+'</button></div>'+
-  (sb.length?'<button class="btn grey block" id="btn-stub-home" style="margin-top:8px">收拾顽固词（'+sb.length+' 个）</button>':'')+'</div>';
+  (sb.length?'<button class="btn grey block" id="btn-stub-home" style="margin-top:8px">收拾顽固词（'+sb.length+' 个）</button>':'')+
+  '<button class="btn grey block" id="btn-wrong" style="margin-top:8px">错题本'+(wrongItems().length?'（'+wrongItems().length+' 道）':'')+'</button>'+'</div>';
 }
 function passProgress(p){
   var st=S.passages[p.id]||{};
@@ -554,8 +643,9 @@ function passProgress(p){
   var got=0,right=0,i,k;
   if(isCl){
     for(i=0;i<total;i++){
-      k='b'+(i+1);
-      if(ans[k]!==undefined&&ans[k]!==null){got++;if(ans[k]===(p.blanks[i]||{}).answer)right++;}
+      var bi=p.blanks[i]||{};
+      k='b'+(bi.n||(i+1));
+      if(ans[k]!==undefined&&ans[k]!==null){got++;if(ans[k]===bi.answer)right++;}
     }
   }else{
     for(i=0;i<total;i++){
@@ -564,12 +654,17 @@ function passProgress(p){
   }
   return {got:got,right:right,total:total,done:(total>0&&got>=total),read:!!st.date};
 }
-function progressBadge(p){
+function progressState(p){
   var pr=passProgress(p);
-  if(!pr.total)return pr.read?'<span class="badge grey">已读</span>':'<span class="badge grey">未做</span>';
-  if(pr.done)return '<span class="badge good">已做完 '+pr.total+'/'+pr.total+' · 对 '+pr.right+'</span>';
-  if(pr.got>0)return '<span class="badge part">做到一半 '+pr.got+'/'+pr.total+'</span>';
-  return pr.read?'<span class="badge grey">已读 · 题没做</span>':'<span class="badge grey">未做</span>';
+  if(!pr.total)return {cls:pr.read?'y':'',tip:pr.read?'已读 · 题没做':'未做'};
+  if(pr.done)return {cls:'g',tip:'已做完 '+pr.total+'/'+pr.total+' · 对 '+pr.right};
+  if(pr.got>0)return {cls:'y',tip:'做到一半 '+pr.got+'/'+pr.total};
+  if(pr.read)return {cls:'y',tip:'已读 · 题还没做'};
+  return {cls:'',tip:'未做'};
+}
+function progressBadge(p){
+  var s=progressState(p);
+  return '<span class="dot'+(s.cls?' '+s.cls:'')+'" title="'+esc(s.tip)+'"></span>';
 }
 function homeHTML(){
   var list=DATA.passages.slice().reverse().map(function(p){
@@ -834,6 +929,10 @@ function bind(){
     };
   })(ztabs[zti])}
   b=q('#btn-stub-home');if(b)b.onclick=function(){startReview(stubbornList(),'stub')};
+  b=q('#btn-wrong');if(b)b.onclick=function(){state.screen='wrong';render();toTop()};
+  document.querySelectorAll('.wjump').forEach(function(el){el.onclick=function(){
+    openRead(Number(el.dataset.pid));
+  }});
   b=q('#btn-stub');if(b)b.onclick=function(){startReview(stubbornList(),'stub')};
   bindLongPress();
   b=q('#btn-next');if(b)b.onclick=function(){var p=nextPassage();if(!p){toast('文章都读完了，等我更新');return}openRead(p.id)};
