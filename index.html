@@ -676,7 +676,7 @@ function homeHTML(){
   if(STORE==='memory')warn='<div class="card" style="border-color:#e8c4c4;background:#fff7f5;margin-bottom:12px"><div class="q-text" style="font-size:14px">⚠️ 这个浏览器不让网页存进度</div><div class="sub" style="margin-top:6px">小米浏览器打开本地文件时经常这样：背到哪、哪天该复习哪些词，关掉页面就没了。<br>办法：① 用 <b>夸克 / QQ浏览器 / Chrome</b> 打开同一个文件（多数能正常存）；② 或者读完先点下面的「进度备份」留一份。</div></div>';
   else if(STORE==='session')warn='<div class="card" style="border-color:#eeddb5;background:#fffbf0;margin-bottom:12px"><div class="q-text" style="font-size:14px">⚠️ 进度只在这次打开期间有效</div><div class="sub" style="margin-top:6px">这个浏览器没给永久存储，关掉页面后今天记的词会丢。建议换 <b>夸克 / Chrome</b> 打开，或用「进度备份」留一份。</div></div>';
   return heroHTML()+warn+'<div class="sec-title"><span>文章</span><span class="muted">按发布时间倒序</span></div>'+(list||'<div class="empty">还没有文章。把今天的词发给我，我会生成第一篇。</div>')+
-  '<div class="hr"></div><div class="row"><span class="muted">进度 · 备份 / 手机平板同步</span><div class="spacer"></div><button class="btn grey" id="btn-backup" style="min-height:36px;padding:0 14px;font-size:13px">备份与同步</button></div>';
+  '<div class="hr"></div><div class="row"><span class="muted">进度 · 备份 / 手机平板同步</span><div class="spacer"></div><button class="btn" id="btn-send" style="min-height:36px;padding:0 12px;font-size:13px">＋ 添加文章</button><button class="btn grey" id="btn-backup" style="min-height:36px;padding:0 12px;font-size:13px">备份与同步</button></div>';
 }
 function readHTML(){
   var p=findPassage(state.reading);
@@ -930,6 +930,7 @@ function bind(){
   })(ztabs[zti])}
   b=q('#btn-stub-home');if(b)b.onclick=function(){startReview(stubbornList(),'stub')};
   b=q('#btn-wrong');if(b)b.onclick=function(){state.screen='wrong';render();toTop()};
+  b=q('#btn-send');if(b)b.onclick=openSend;
   document.querySelectorAll('.wjump').forEach(function(el){el.onclick=function(){
     openRead(Number(el.dataset.pid));
   }});
@@ -1313,6 +1314,118 @@ function openBackup(){
     syncNow(true,function(){openBackup()});
   };
   document.getElementById('bk-close').onclick=closeSheet;
+}
+/* ===== 投递原文：在手机上直接把文章发进来 ===== */
+function entDec(s){return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&#(\d+);/g,function(m,d){return String.fromCharCode(Number(d))}).replace(/&amp;/g,'&')}
+function xmlToText(xml){
+  var s=String(xml).replace(/<w:tab[^>]*\/?>/g,'\t').replace(/<w:br[^>]*\/?>/g,'\n').replace(/<\/w:p>/g,'\n\n');
+  s=s.replace(/<[^>]*>/g,'');
+  s=entDec(s);
+  s=s.replace(/\r/g,'').replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n');
+  return s.replace(/^\s+|\s+$/g,'');
+}
+function inflateRaw(u8){
+  return new Promise(function(res,rej){
+    try{
+      if(typeof DecompressionStream!=='function'||typeof Response!=='function')return rej(new Error('这个浏览器不支持直接读 .docx'));
+      var ds=new DecompressionStream('deflate-raw');
+      var w=ds.writable.getWriter();w.write(u8);w.close();
+      new Response(ds.readable).arrayBuffer().then(function(ab){res(new Uint8Array(ab))},rej);
+    }catch(e){rej(e)}
+  });
+}
+function unzipEntry(buf,name){
+  return new Promise(function(res,rej){
+    try{
+      var dv=new DataView(buf),n=buf.byteLength,i,eocd=-1;
+      var floor=Math.max(0,n-70000);
+      for(i=n-22;i>=floor;i--){if(dv.getUint32(i,true)===0x06054b50){eocd=i;break}}
+      if(eocd<0)return rej(new Error('这不是 .docx 文件'));
+      var cnt=dv.getUint16(eocd+10,true),off=dv.getUint32(eocd+16,true);
+      var td=(typeof TextDecoder==='function')?new TextDecoder('utf-8'):null;
+      var p=off,hit=null;
+      for(var k=0;k<cnt&&p+46<=n;k++){
+        if(dv.getUint32(p,true)!==0x02014b50)break;
+        var method=dv.getUint16(p+10,true),csize=dv.getUint32(p+20,true);
+        var nlen=dv.getUint16(p+28,true),elen=dv.getUint16(p+30,true),clen=dv.getUint16(p+32,true);
+        var lho=dv.getUint32(p+42,true);
+        var fn=td?td.decode(new Uint8Array(buf,p+46,nlen)):'';
+        if(fn===name){hit={method:method,csize:csize,lho:lho};break}
+        p+=46+nlen+elen+clen;
+      }
+      if(!hit)return rej(new Error('这个 .docx 里找不到正文'));
+      var ln=dv.getUint16(hit.lho+26,true),le=dv.getUint16(hit.lho+28,true);
+      var start=hit.lho+30+ln+le;
+      var data=new Uint8Array(buf,start,hit.csize);
+      if(hit.method===0)return res(data);
+      inflateRaw(data).then(res,function(){rej(new Error('这个 .docx 解不开，请在电脑上另存为 .txt 再发'))});
+    }catch(e){rej(e)}
+  });
+}
+function docxText(buf){
+  return unzipEntry(buf,'word/document.xml').then(function(u8){
+    var td=(typeof TextDecoder==='function')?new TextDecoder('utf-8'):null;
+    if(!td)throw new Error('这个浏览器太旧，读不了 .docx');
+    return xmlToText(td.decode(u8));
+  });
+}
+var INBOX={id:'',at:''};
+function inboxLoad(){try{var r=JSON.parse(localStorage.getItem('cijing.inbox.v1')||'{}');if(r&&r.id)INBOX=r}catch(e){}}
+function inboxSave(){try{localStorage.setItem('cijing.inbox.v1',JSON.stringify(INBOX))}catch(e){}}
+function inboxState(){inboxLoad();return INBOX.id?('上次投递：'+(INBOX.at||'')+' · 编号 '+String(INBOX.id).slice(0,7)):'还没投递过'}
+function sendToInbox(title,text,kind){
+  return new Promise(function(res,rej){
+    var t=String(SYNC.token||'').trim();
+    if(!t)return rej(new Error('还没配令牌。先到「备份与同步」里粘一次 GitHub 令牌（只勾 gist）'));
+    if(typeof fetch!=='function')return rej(new Error('这个浏览器不能联网投递'));
+    var name='cijing-inbox-'+Date.now()+'.txt';
+    var body={description:'词境投递 · '+title,public:true,files:{}};
+    body.files[name]={content:'# 词境投递\n标题：'+title+'\n类型：'+kind+'\n时间：'+new Date().toISOString()+'\n\n'+text};
+    fetch('https://api.github.com/gists',{method:'POST',headers:{'Accept':'application/vnd.github+json','Content-Type':'application/json','Authorization':'Bearer '+t},body:JSON.stringify(body)})
+      .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error((j&&j.message)||('GitHub 返回 '+r.status));return j})})
+      .then(function(j){INBOX={id:j.id||'',at:new Date().toLocaleString()};inboxSave();res(j)},rej);
+  });
+}
+function openSend(){
+  openSheet('<h3>添加文章</h3><p class="muted">手机上直接放进来，我下次开电脑就会看到，处理成正式文章（分段、标出要考的词、配中文、出题）再放回网站。</p><label>标题（可以不填）</label><input id="sd-title" autocapitalize="off" spellcheck="false" placeholder="比如 2026 浙江一模 阅读 B"><label>把正文粘在这里</label><textarea id="sd-text" style="min-height:150px" placeholder="直接粘贴正文，段落之间空一行"></textarea><div class="row" style="margin-top:10px"><button class="btn soft" id="sd-file" style="flex:1">选 .docx / .txt 文件</button><input type="file" id="sd-input" accept=".txt,.md,.docx,text/plain" style="display:none"></div><p class="muted" id="sd-state" style="font-size:12px">'+esc(inboxState())+'</p><button class="btn block" id="sd-send" style="margin-top:6px">投递给我</button><button class="btn grey block" id="sd-close" style="margin-top:8px">关闭</button><div class="hr"></div><p class="muted" style="font-size:12px;line-height:1.65">说明：<br>· .docx 只能读文字，图片、公式、表格里的文字读不出来。<br>· 整卷 PDF 先别传，PDF 得在电脑上处理。<br>· 投递用你那个只勾了 gist 的令牌；内容会存进你账号下一个公开的匿名 Gist（别人搜不到，只有链接能看到）。<br>· 不想配令牌也行：把正文直接粘到聊天里发我，效果一样。</p>');
+  var st=function(m){var e=document.getElementById('sd-state');if(e)e.textContent=m};
+  var cached='';
+  document.getElementById('sd-close').onclick=closeSheet;
+  document.getElementById('sd-file').onclick=function(){document.getElementById('sd-input').click()};
+  document.getElementById('sd-input').onchange=function(ev){
+    var f=ev.target.files&&ev.target.files[0];if(!f)return;
+    var isDocx=/\.docx$/i.test(f.name);
+    st('正在读 '+f.name+' …');
+    var fr=new FileReader();
+    fr.onerror=function(){st('这个文件读不了')};
+    if(isDocx){
+      fr.onload=function(){
+        docxText(fr.result).then(function(t){
+          if(!t||t.length<40){st('这个 docx 里没读到文字');return}
+          cached=t;st('已读入 '+t.length+' 字，点下面「投递给我」');
+        },function(e){st(e.message||'这个 docx 读不了')});
+      };
+      fr.readAsArrayBuffer(f);
+    }else{
+      fr.onload=function(){var t=String(fr.result||'');cached=t;st('已读入 '+t.length+' 字，点下面「投递给我」')};
+      fr.readAsText(f);
+    }
+  };
+  document.getElementById('sd-send').onclick=function(){
+    var txt=String(document.getElementById('sd-text').value||'').trim();
+    if(txt.length<40)txt=String(cached||'').trim();
+    if(txt.length<40){st('正文太短了，至少 40 个字');return}
+    var title=String(document.getElementById('sd-title').value||'').trim();
+    if(!title){
+      title=String(txt.split(/\n/)[0]||'').replace(/^\s*(passage|reading)\s*[A-Z0-9]*\s*/i,'').slice(0,40).replace(/\s+$/,'');
+      if(!title)title='未命名';
+    }
+    st('正在投递…');
+    sendToInbox(title,txt,'手机投递').then(function(j){
+      st('已投递 ✓ '+(j.id?('编号 '+String(j.id).slice(0,7)+' '):'')+'我下次开电脑就会处理');
+      toast('已收到，等我处理');
+    },function(e){st('投递失败：'+(e.message||'网络不通'))});
+  };
 }
 function openSettings(){
   openSheet('<h3>设置</h3><label>每天新词</label><select id="st-daily"><option value="8">8 个（很轻松）</option><option value="12">12 个（默认）</option><option value="20">20 个（加量）</option><option value="30">30 个（冲刺）</option></select><label>每次复习最多几个</label><select id="st-rev"><option value="10">10 个</option><option value="20">20 个（默认）</option><option value="30">30 个</option><option value="50">50 个</option><option value="0">全部到期词</option></select><p class="muted" style="margin:0">复习规则：“认识”按 1→2→4→7→15→30 天递增；“模糊”保持同一间隔；“不认识”降到 1 天后再来。</p><div class="hr"></div><button class="btn" id="st-save">保存</button>');
