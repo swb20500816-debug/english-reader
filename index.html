@@ -14,7 +14,7 @@
 :root{--bg:#f7f4ee;--card:#fffdf8;--ink:#1f2433;--ink2:#5b6172;--ink3:#8b90a0;--line:#e7e1d4;--accent:#b4552d;--accent-soft:#f2e3da;--good:#2f7d5c;--good-soft:#e3f0e9;--bad:#b23b3b;--bad-soft:#f7e6e3;--warn:#b07d18;--warn-soft:#f7edd8}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;line-height:1.6}
+body{margin:0;background:var(--bg);color:var(--ink);overflow-x:hidden;font-family:system-ui,-apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;line-height:1.6}
 body[data-font="serif"]{--read-font:"Noto Serif SC",Georgia,"Songti SC","SimSun",serif}
 .hidden{display:none!important}
 button{font-family:inherit;font-size:inherit;cursor:pointer;border:none;background:none;color:inherit}
@@ -31,7 +31,11 @@ main{max-width:760px;margin:0 auto;padding:14px 14px calc(48px + env(safe-area-i
 .hero{background:linear-gradient(150deg,#fffdf8 0%,#fbf3ea 100%)}
 .h1{font-size:19px;font-weight:800;letter-spacing:.01em;margin:0 0 4px}
 .sub{color:var(--ink2);font-size:13px;margin:0}
-.row{display:flex;align-items:center;gap:10px}
+.row{display:flex;align-items:center;gap:10px;min-width:0}
+.row.wrap{flex-wrap:wrap}
+.row.wrap>*{min-width:0}
+.btn.sm{min-height:38px;padding:0 14px;font-size:13px;border-radius:10px}
+.readlink .t{overflow-wrap:anywhere}
 .spacer{flex:1}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 18px;border-radius:12px;background:var(--accent);color:#fff;font-weight:700;font-size:15px;transition:transform .06s}
 .btn:active{transform:scale(.98)}
@@ -155,6 +159,8 @@ textarea{resize:vertical;min-height:90px}
 .sheet{background:var(--card);width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:20px 20px calc(20px + env(safe-area-inset-bottom));max-height:86vh;overflow:auto;animation:up .22s ease}
 @keyframes up{from{transform:translateY(24px);opacity:.6}to{transform:none;opacity:1}}
 .sheet h3{margin:0 0 4px;font-size:18px}
+.thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.thumbs img{width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--line);background:#fff}
 .wh{padding-bottom:12px;border-bottom:1px solid var(--line)}
 .ww{font-size:30px;font-weight:800;letter-spacing:.01em;word-break:break-word}
 .wp{color:var(--ink3);font-family:ui-monospace,monospace;font-size:13px;margin-top:3px}
@@ -397,7 +403,7 @@ function hitTarget(word,targets){
   return '';
 }
 /* 每个单词都包成 span：重点词 .tw（可点开词卡），其余 .wd（长按查中文） */
-function renderWithTargets(para,targets){
+function renderWithTargetsRaw(para,targets){
   var re=/[A-Za-z]+(?:['’-][A-Za-z]+)*/g,m,out='',last=0;
   while((m=re.exec(para))){
     out+=esc(para.slice(last,m.index));
@@ -407,6 +413,17 @@ function renderWithTargets(para,targets){
     last=m.index+w.length;
   }
   return out+esc(para.slice(last));
+}
+/* 同一段文字只切一次：重复打开文章、切换中文对照都不再重算 */
+var RT_CACHE={},RT_N=0;
+function renderWithTargets(para,targets){
+  var k=((targets&&targets.length)?targets.join(','):'@')+'\u0001'+para;
+  var v=RT_CACHE[k];
+  if(v!=null)return v;
+  v=renderWithTargetsRaw(para,targets);
+  if(RT_N>3000){RT_CACHE={};RT_N=0}
+  RT_CACHE[k]=v;RT_N++;
+  return v;
 }
 function linkWords(s){return renderWithTargets(String(s||''),[])}
 
@@ -633,7 +650,7 @@ function heroHTML(){
   '<div class="today">今日已复习 <b>'+ds.r+'</b> 词 · 正确率 <b>'+(ds.r?Math.round(ds.ok/ds.r*100):0)+'%</b>'+(sd>1?' · 连续 <b>'+sd+'</b> 天':'')+'</div>'+
   '<div class="row" style="margin-top:14px;gap:8px"><button class="btn" id="btn-next" style="flex:1">开始今日阅读</button><button class="btn soft" id="btn-review" style="flex:1"'+(rn?'':' disabled')+'>'+(rn?'复习 '+rn+' 词':'今天没有到期词')+'</button></div>'+
   (sb.length?'<button class="btn grey block" id="btn-stub-home" style="margin-top:8px">收拾顽固词（'+sb.length+' 个）</button>':'')+
-  '<button class="btn grey block" id="btn-wrong" style="margin-top:8px">错题本'+(wrongItems().length?'（'+wrongItems().length+' 道）':'')+'</button>'+'</div>';
+  '<button class="btn grey block" id="btn-wrong" style="margin-top:8px">错题本'+(function(){var n=wrongItems().length;return n?('（'+n+' 道）'):''})()+'</button>'+'</div>';
 }
 function passProgress(p){
   var st=S.passages[p.id]||{};
@@ -676,7 +693,7 @@ function homeHTML(){
   if(STORE==='memory')warn='<div class="card" style="border-color:#e8c4c4;background:#fff7f5;margin-bottom:12px"><div class="q-text" style="font-size:14px">⚠️ 这个浏览器不让网页存进度</div><div class="sub" style="margin-top:6px">小米浏览器打开本地文件时经常这样：背到哪、哪天该复习哪些词，关掉页面就没了。<br>办法：① 用 <b>夸克 / QQ浏览器 / Chrome</b> 打开同一个文件（多数能正常存）；② 或者读完先点下面的「进度备份」留一份。</div></div>';
   else if(STORE==='session')warn='<div class="card" style="border-color:#eeddb5;background:#fffbf0;margin-bottom:12px"><div class="q-text" style="font-size:14px">⚠️ 进度只在这次打开期间有效</div><div class="sub" style="margin-top:6px">这个浏览器没给永久存储，关掉页面后今天记的词会丢。建议换 <b>夸克 / Chrome</b> 打开，或用「进度备份」留一份。</div></div>';
   return heroHTML()+warn+'<div class="sec-title"><span>文章</span><span class="muted">按发布时间倒序</span></div>'+(list||'<div class="empty">还没有文章。把今天的词发给我，我会生成第一篇。</div>')+
-  '<div class="hr"></div><div class="row"><span class="muted">进度 · 备份 / 手机平板同步</span><div class="spacer"></div><button class="btn" id="btn-send" style="min-height:36px;padding:0 12px;font-size:13px">＋ 添加文章</button><button class="btn grey" id="btn-backup" style="min-height:36px;padding:0 12px;font-size:13px">备份与同步</button></div>';
+  '<div class="hr"></div><div class="row wrap" style="gap:8px"><span class="muted" style="flex:1 1 100%">进度 · 备份 / 手机平板同步</span><button class="btn sm" id="btn-send" style="flex:1 1 0">＋ 添加文章</button><button class="btn grey sm" id="btn-backup" style="flex:1 1 0">备份与同步</button></div>';
 }
 function readHTML(){
   var p=findPassage(state.reading);
@@ -1373,25 +1390,65 @@ var INBOX={id:'',at:''};
 function inboxLoad(){try{var r=JSON.parse(localStorage.getItem('cijing.inbox.v1')||'{}');if(r&&r.id)INBOX=r}catch(e){}}
 function inboxSave(){try{localStorage.setItem('cijing.inbox.v1',JSON.stringify(INBOX))}catch(e){}}
 function inboxState(){inboxLoad();return INBOX.id?('上次投递：'+(INBOX.at||'')+' · 编号 '+String(INBOX.id).slice(0,7)):'还没投递过'}
-function sendToInbox(title,text,kind){
+function sendToInbox(title,text,kind,images){
   return new Promise(function(res,rej){
     var t=String(SYNC.token||'').trim();
     if(!t)return rej(new Error('还没配令牌。先到「备份与同步」里粘一次 GitHub 令牌（只勾 gist）'));
     if(typeof fetch!=='function')return rej(new Error('这个浏览器不能联网投递'));
-    var name='cijing-inbox-'+Date.now()+'.txt';
-    var body={description:'词境投递 · '+title,public:true,files:{}};
-    body.files[name]={content:'# 词境投递\n标题：'+title+'\n类型：'+kind+'\n时间：'+new Date().toISOString()+'\n\n'+text};
+    var imgs=images||[];
+    var files={};
+    var note='# 词境投递\n标题：'+title+'\n类型：'+kind+'\n时间：'+new Date().toISOString()+'\n图片：'+imgs.length+' 张\n\n'+String(text||'');
+    files['00-note.txt']={content:note};
+    for(var i=0;i<imgs.length;i++)files['img-'+(i+1)+'.jpg.b64']={content:imgs[i].data};
+    var body={description:'词境投递 · '+title,public:true,files:files};
     fetch('https://api.github.com/gists',{method:'POST',headers:{'Accept':'application/vnd.github+json','Content-Type':'application/json','Authorization':'Bearer '+t},body:JSON.stringify(body)})
       .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error((j&&j.message)||('GitHub 返回 '+r.status));return j})})
       .then(function(j){INBOX={id:j.id||'',at:new Date().toLocaleString()};inboxSave();res(j)},rej);
   });
 }
+function fitImage(file,side,q){
+  return new Promise(function(res,rej){
+    var fr=new FileReader();
+    fr.onerror=function(){rej(new Error('这张图读不了'))};
+    fr.onload=function(){
+      var img=new Image();
+      img.onerror=function(){rej(new Error('这张图打不开'))};
+      img.onload=function(){
+        try{
+          var w=img.naturalWidth||img.width,h=img.naturalHeight||img.height;
+          var k=Math.min(1,side/Math.max(w,h));
+          var cv=document.createElement('canvas');
+          cv.width=Math.max(1,Math.round(w*k));cv.height=Math.max(1,Math.round(h*k));
+          var cx=cv.getContext('2d');
+          cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);
+          cx.drawImage(img,0,0,cv.width,cv.height);
+          var url=String(cv.toDataURL('image/jpeg',q)||'');
+          var b64=url.replace(/^data:image\/jpeg;base64,/,'');
+          if(!b64||b64.length<200)return rej(new Error('这张图没处理出来'));
+          res({name:String(file.name||'photo'),data:b64,px:cv.width+'x'+cv.height});
+        }catch(e){rej(e)}
+      };
+      img.src=String(fr.result);
+    };
+    fr.readAsDataURL(file);
+  });
+}
 function openSend(){
-  openSheet('<h3>添加文章</h3><p class="muted">手机上直接放进来，我下次开电脑就会看到，处理成正式文章（分段、标出要考的词、配中文、出题）再放回网站。</p><label>标题（可以不填）</label><input id="sd-title" autocapitalize="off" spellcheck="false" placeholder="比如 2026 浙江一模 阅读 B"><label>把正文粘在这里</label><textarea id="sd-text" style="min-height:150px" placeholder="直接粘贴正文，段落之间空一行"></textarea><div class="row" style="margin-top:10px"><button class="btn soft" id="sd-file" style="flex:1">选 .docx / .txt 文件</button><input type="file" id="sd-input" accept=".txt,.md,.docx,text/plain" style="display:none"></div><p class="muted" id="sd-state" style="font-size:12px">'+esc(inboxState())+'</p><button class="btn block" id="sd-send" style="margin-top:6px">投递给我</button><button class="btn grey block" id="sd-close" style="margin-top:8px">关闭</button><div class="hr"></div><p class="muted" style="font-size:12px;line-height:1.65">说明：<br>· .docx 只能读文字，图片、公式、表格里的文字读不出来。<br>· 整卷 PDF 先别传，PDF 得在电脑上处理。<br>· 投递用你那个只勾了 gist 的令牌；内容会存进你账号下一个公开的匿名 Gist（别人搜不到，只有链接能看到）。<br>· 不想配令牌也行：把正文直接粘到聊天里发我，效果一样。</p>');
+  openSheet('<h3>添加文章</h3><p class="muted">文字、照片、Word 都行。投递之后我下次开电脑就会处理。</p><label>标题（可以不填）</label><input id="sd-title" autocapitalize="off" spellcheck="false" placeholder="比如 2026 浙江一模 阅读 B"><label>正文（拍照片的话这里可以不填）</label><textarea id="sd-text" style="min-height:120px" placeholder="直接粘贴正文，段落之间空一行"></textarea><div class="row" style="margin-top:10px;gap:8px"><button class="btn soft sm" id="sd-file" style="flex:1">选 .docx / .txt</button><button class="btn soft sm" id="sd-pic" style="flex:1">选照片 / 拍照</button></div><input type="file" id="sd-input" accept=".txt,.md,.docx,text/plain" style="display:none"><input type="file" id="sd-imgs" accept="image/*" multiple style="display:none"><div id="sd-thumbs" class="thumbs"></div><p class="muted" id="sd-state" style="font-size:12px">'+esc(inboxState())+'</p><button class="btn block" id="sd-send" style="margin-top:6px">投递给我</button><button class="btn grey block" id="sd-close" style="margin-top:8px">关闭</button><div class="hr"></div><p class="muted" style="font-size:12px;line-height:1.65">说明：<br>· 照片会先压到最长边 1800 再传，一页一张，字别拍糊，最多 6 张。<br>· .docx 只能读文字，图片、公式、表格里的字读不出来。<br>· 投递用你那个只勾了 gist 的令牌；内容会存进你账号下一个公开的匿名 Gist（别人搜不到，只有链接能看到）。<br>· 不想投也行：直接把文字或照片发到聊天里。</p>');
   var st=function(m){var e=document.getElementById('sd-state');if(e)e.textContent=m};
-  var cached='';
+  var cached='',imgs=[];
+  function drawThumbs(){
+    var box=document.getElementById('sd-thumbs');if(!box)return;
+    if(!imgs.length){box.innerHTML='';return}
+    var h='';
+    for(var i=0;i<imgs.length;i++)h+='<img src="data:image/jpeg;base64,'+imgs[i].data+'" alt="第'+(i+1)+'张">';
+    h+='<button class="btn grey sm" id="sd-clear" style="align-self:center">清空照片</button>';
+    box.innerHTML=h;
+    var c=document.getElementById('sd-clear');if(c)c.onclick=function(){imgs=[];drawThumbs();st('照片已清空')};
+  }
   document.getElementById('sd-close').onclick=closeSheet;
   document.getElementById('sd-file').onclick=function(){document.getElementById('sd-input').click()};
+  document.getElementById('sd-pic').onclick=function(){document.getElementById('sd-imgs').click()};
   document.getElementById('sd-input').onchange=function(ev){
     var f=ev.target.files&&ev.target.files[0];if(!f)return;
     var isDocx=/\.docx$/i.test(f.name);
@@ -1411,17 +1468,34 @@ function openSend(){
       fr.readAsText(f);
     }
   };
+  document.getElementById('sd-imgs').onchange=function(ev){
+    var fs=ev.target.files||[];
+    if(!fs.length)return;
+    var room=6-imgs.length;
+    if(room<=0){st('最多 6 张，先清空再选');return}
+    var picked=[];
+    for(var i=0;i<fs.length&&picked.length<room;i++)picked.push(fs[i]);
+    st('正在处理 '+picked.length+' 张照片…');
+    var k=0;
+    (function next(){
+      if(k>=picked.length){drawThumbs();st('已加 '+imgs.length+' 张，点下面「投递给我」');return}
+      var f=picked[k++];
+      fitImage(f,1800,.75).then(function(im){imgs.push(im);next()},function(e){st('第 '+k+' 张没成功：'+(e.message||''));next()});
+    })();
+  };
   document.getElementById('sd-send').onclick=function(){
     var txt=String(document.getElementById('sd-text').value||'').trim();
     if(txt.length<40)txt=String(cached||'').trim();
-    if(txt.length<40){st('正文太短了，至少 40 个字');return}
+    if(txt.length<40&&!imgs.length){st('先粘正文，或者选几张照片');return}
     var title=String(document.getElementById('sd-title').value||'').trim();
-    if(!title){
+    if(!title&&txt.length>=40){
       title=String(txt.split(/\n/)[0]||'').replace(/^\s*(passage|reading)\s*[A-Z0-9]*\s*/i,'').slice(0,40).replace(/\s+$/,'');
-      if(!title)title='未命名';
     }
+    if(!title)title='照片投递 '+today();
+    var total=0;for(var i=0;i<imgs.length;i++)total+=imgs[i].data.length;
+    if(total>4500000){st('照片太多太大了，减到 4 张以内再试');return}
     st('正在投递…');
-    sendToInbox(title,txt,'手机投递').then(function(j){
+    sendToInbox(title,txt,'手机投递',imgs).then(function(j){
       st('已投递 ✓ '+(j.id?('编号 '+String(j.id).slice(0,7)+' '):'')+'我下次开电脑就会处理');
       toast('已收到，等我处理');
     },function(e){st('投递失败：'+(e.message||'网络不通'))});
