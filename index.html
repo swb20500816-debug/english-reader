@@ -260,6 +260,272 @@ html.drawer body.zh .col-zh{display:none}
   html.drawer .col-quiz{position:static;transform:none;max-height:none;overflow:visible;box-shadow:none;border:0;padding:0}
   .quiz-handle{display:none!important}
 }
+/* ================= 液态玻璃主题（覆盖层） =================
+   只在样式末尾追加，不改任何 HTML 结构和 JS；删掉本段即回滚到原来的纸感主题。
+   要点：背景是柔和的多色光斑，玻璃层用 backdrop-filter 取色，所以正文放在
+   高不透明度玻璃上保证对比度，只有工具条/按钮/卡片是半透明玻璃。 */
+:root{
+  color-scheme:light;
+  --bg:#e9eff7;
+  --card:rgba(255,255,255,.60);
+  --ink:#101a24;
+  --ink2:#45515e;
+  --ink3:#78848f;
+  --line:rgba(255,255,255,.58);
+  --accent:#ad4a22;
+  --accent-soft:rgba(255,255,255,.5);
+  --good:#2b7a54;--good-soft:rgba(228,245,236,.66);
+  --bad:#ad3b3b;--bad-soft:rgba(250,233,230,.66);
+  --warn:#96681a;--warn-soft:rgba(251,241,220,.66);
+  --glass:rgba(255,255,255,.52);
+  --glass-2:rgba(255,255,255,.72);
+  --glass-line:rgba(255,255,255,.70);
+  --gl:blur(22px) saturate(180%);
+  --sh:0 10px 30px rgba(23,38,55,.10),0 2px 8px rgba(23,38,55,.05);
+  --sh-in:inset 0 1px 0 rgba(255,255,255,.78);
+}
+html,body{background:#e9eff7}
+body{color:var(--ink)}
+body::before{
+  content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:
+    radial-gradient(58% 42% at 10% 2%,rgba(255,229,201,.98) 0%,rgba(255,229,201,0) 72%),
+    radial-gradient(56% 40% at 98% 4%,rgba(186,215,255,.98) 0%,rgba(186,215,255,0) 74%),
+    radial-gradient(74% 46% at 46% 104%,rgba(191,236,213,.98) 0%,rgba(191,236,213,0) 72%),
+    radial-gradient(42% 32% at 78% 58%,rgba(214,203,255,.9) 0%,rgba(214,203,255,0) 74%),
+    linear-gradient(180deg,#e8eff8 0%,#e2eaf5 52%,#e6f0f0 100%);
+}
+/* 悬浮玻璃顶栏 */
+.topbar{
+  top:10px;margin:10px 12px 0;padding:8px 10px 8px 12px;
+  border-radius:20px;border:1px solid var(--glass-line);
+  background:var(--glass);
+  -webkit-backdrop-filter:var(--gl);backdrop-filter:var(--gl);
+  box-shadow:var(--sh),var(--sh-in);
+}
+.brand{font-size:16.5px;color:var(--ink)}
+.brand span{box-shadow:0 0 10px rgba(173,74,34,.45)}
+.icon-btn{
+  width:34px;height:34px;border-radius:12px;color:var(--ink2);
+  background:rgba(255,255,255,.42);border:1px solid rgba(255,255,255,.62);
+  transition:transform .12s ease,background .16s ease;
+}
+.icon-btn:active{background:rgba(255,255,255,.85);transform:scale(.95)}
+main{padding:14px 12px calc(52px + env(safe-area-inset-bottom))}
+.card{
+  background:var(--glass-2);border:1px solid var(--glass-line);border-radius:22px;
+  box-shadow:var(--sh),var(--sh-in);
+  -webkit-backdrop-filter:var(--gl);backdrop-filter:var(--gl);
+}
+.hero{background:linear-gradient(152deg,rgba(255,255,255,.82),rgba(255,246,238,.58));position:relative;overflow:hidden}
+.hero::before{
+  content:"";position:absolute;right:-46px;top:-56px;width:190px;height:190px;border-radius:50%;
+  background:radial-gradient(circle at 40% 40%,rgba(255,198,152,.62),rgba(255,198,152,0) 70%);
+  pointer-events:none;
+}
+.hero .h1,.hero .sub,.hero .stats,.hero .today,.hero .row{position:relative}
+.sub{color:var(--ink2)}
+.sec-title{color:var(--ink3)}
+/* 玻璃按钮：主色是实心渐变，其余都是玻璃 */
+.btn{
+  border-radius:16px;background:linear-gradient(180deg,#b9542a,#96401d);color:#fff;
+  box-shadow:0 8px 20px rgba(150,60,26,.24),inset 0 1px 0 rgba(255,255,255,.3);
+  transition:transform .12s ease,box-shadow .18s ease,filter .18s ease;
+}
+.btn:active{transform:scale(.972);filter:brightness(1.03)}
+.btn.soft{
+  background:rgba(255,255,255,.62);color:var(--accent);border:1px solid rgba(255,255,255,.78);
+  box-shadow:var(--sh-in),0 4px 14px rgba(23,38,55,.07);
+  -webkit-backdrop-filter:var(--gl);backdrop-filter:var(--gl);
+}
+.btn.grey{
+  background:rgba(255,255,255,.44);color:var(--ink2);border:1px solid rgba(255,255,255,.62);
+  box-shadow:var(--sh-in);
+  -webkit-backdrop-filter:var(--gl);backdrop-filter:var(--gl);
+}
+.btn.ghost{background:rgba(255,255,255,.38);color:var(--accent);border:1px solid rgba(173,74,34,.32);box-shadow:var(--sh-in)}
+.btn[disabled]{
+  opacity:1;color:var(--ink3);background:rgba(255,255,255,.38);
+  border:1px solid rgba(255,255,255,.55);box-shadow:none;
+}
+.stats{gap:8px}
+.stat{
+  background:rgba(255,255,255,.5);border:1px solid rgba(255,255,255,.66);border-radius:18px;
+  box-shadow:var(--sh-in);
+}
+.stat b{color:var(--ink)}
+.today{background:rgba(255,255,255,.5);border:1px solid rgba(255,255,255,.6);border-radius:14px;box-shadow:var(--sh-in)}
+/* 文章列表：玻璃卡 + 右侧箭头 */
+.readlink{
+  position:relative;padding:14px 34px 14px 16px;
+  background:var(--glass-2);border:1px solid var(--glass-line);border-radius:20px;
+  box-shadow:var(--sh),var(--sh-in);
+  -webkit-backdrop-filter:var(--gl);backdrop-filter:var(--gl);
+  transition:transform .12s ease,background .16s ease;
+}
+.readlink::after{
+  content:"›";position:absolute;right:14px;top:50%;transform:translateY(-50%);
+  font-size:20px;color:var(--ink3);line-height:1;
+}
+.readlink:active{background:rgba(255,255,255,.86);transform:translateY(1px)}
+.readlink .m{color:var(--ink3)}
+.badge{background:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.7);color:var(--accent)}
+.badge.good{background:rgba(226,245,235,.8);color:var(--good)}
+.badge.grey{background:rgba(255,255,255,.45);color:var(--ink3)}
+.badge.warn,.badge.part{background:rgba(253,241,219,.85);color:#a46318}
+/* 正文：高不透明度玻璃「纸面」，保证长时间阅读对比度 */
+.article{
+  background:rgba(255,255,255,.76);border:1px solid rgba(255,255,255,.72);
+  border-radius:24px;padding:18px 18px 6px;
+  box-shadow:var(--sh),var(--sh-in);
+  -webkit-backdrop-filter:var(--gl);backdrop-filter:var(--gl);
+}
+.tw{
+  color:#9d3d18;background:linear-gradient(transparent 60%,rgba(243,188,150,.6) 60%);
+  border-bottom:1.5px solid rgba(157,61,24,.45);border-radius:4px;padding:0 2px;
+  transition:background .14s ease;
+}
+.tw:active{background:rgba(244,198,166,.9)}
+.tw.looked{background:rgba(246,216,197,.9);border-bottom-color:#9d3d18}
+.hintbar .muted{color:var(--ink3)}
+.gloss{
+  background:rgba(255,255,255,.5);border:1px solid rgba(255,255,255,.62);
+  border-radius:16px;box-shadow:var(--sh-in);
+  -webkit-backdrop-filter:var(--gl);backdrop-filter:var(--gl);
+}
+.reader-head{
+  background:var(--glass-2);border:1px solid var(--glass-line);border-radius:20px;
+  padding:14px 16px;box-shadow:var(--sh),var(--sh-in);
+  -webkit-backdrop-filter:var(--gl);backdrop-filter:var(--gl);
+}
+.reader-title{color:var(--ink)}
+.reader-tools{gap:8px}
+.tool{
+  background:rgba(255,255,255,.5);color:var(--ink2);border:1px solid rgba(255,255,255,.64);
+  border-radius:14px;box-shadow:var(--sh-in);
+  -webkit-backdrop-filter:var(--gl);backdrop-filter:var(--gl);
+  transition:transform .12s ease,background .16s ease;
+}
+.tool:active{background:rgba(255,255,255,.86);transform:scale(.97)}
+/* 题目区 */
+.q-block{
+  background:var(--glass-2);border:1px solid var(--glass-line);border-radius:22px;
+  box-shadow:var(--sh),var(--sh-in);
+  -webkit-backdrop-filter:var(--gl);backdrop-filter:var(--gl);
+}
+.q-text{color:var(--ink)}
+.opt{
+  background:rgba(255,255,255,.58);border:1px solid rgba(255,255,255,.7);border-radius:16px;
+  box-shadow:var(--sh-in);transition:transform .12s ease,background .16s ease;
+}
+.opt .k{background:rgba(255,255,255,.72);color:var(--ink3);border:1px solid rgba(16,26,36,.06)}
+.opt:active{background:rgba(255,255,255,.9);transform:scale(.995)}
+.opt.right{background:rgba(226,245,235,.9);border-color:rgba(43,122,84,.45)}
+.opt.right .k{background:var(--good);color:#fff;border-color:transparent}
+.opt.wrong{background:rgba(250,233,230,.9);border-color:rgba(173,59,59,.45)}
+.opt.wrong .k{background:var(--bad);color:#fff;border-color:transparent}
+.exp{background:rgba(255,255,255,.5);border:1px solid rgba(255,255,255,.6);border-left:3px solid rgba(173,74,34,.55);border-radius:14px;color:var(--ink2)}
+.expfull{background:rgba(255,255,255,.62);border:1px dashed rgba(255,255,255,.8);border-radius:14px;color:var(--ink2)}
+.q-zh{background:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.6)}
+/* 单词卡 / 复习 */
+.flash{
+  background:var(--glass-2);border:1px solid var(--glass-line);border-radius:26px;
+  box-shadow:var(--sh),var(--sh-in);
+  -webkit-backdrop-filter:var(--gl);backdrop-filter:var(--gl);
+}
+.flash-word{color:var(--ink)}
+.fopt{
+  background:rgba(255,255,255,.58);border:1px solid rgba(255,255,255,.72);border-radius:16px;
+  box-shadow:var(--sh-in);transition:transform .12s ease,background .16s ease;
+}
+.fopt .k{background:rgba(255,255,255,.75);color:var(--ink3)}
+.fopt.ok{background:rgba(226,245,235,.92);border-color:rgba(43,122,84,.45)}
+.fopt.ok .k{background:#cfe9d9;color:#1f6b43}
+.fopt.bad{background:rgba(250,233,230,.92);border-color:rgba(173,59,59,.45)}
+.fopt.bad .k{background:#f6d5d1;color:#90251a}
+.fopt:active{transform:scale(.994)}
+.rstats b{color:var(--accent)}
+/* 完形 */
+.clb{
+  background:rgba(255,255,255,.66);border:1.5px dashed rgba(173,74,34,.55);border-radius:10px;
+  color:var(--accent);box-shadow:var(--sh-in);transition:transform .12s ease,background .16s ease;
+}
+.clb.ok{background:rgba(226,245,235,.95);border-style:solid;border-color:rgba(43,122,84,.6);color:var(--good)}
+.clb.bad{background:rgba(250,233,230,.95);border-style:solid;border-color:rgba(173,59,59,.6);color:var(--bad)}
+.ocl{background:rgba(255,255,255,.58);border:1.5px solid rgba(255,255,255,.72);border-radius:16px;box-shadow:var(--sh-in)}
+.ocl .k{background:rgba(255,255,255,.78);color:var(--ink2)}
+.ocl.ok{background:rgba(226,245,235,.92);border-color:rgba(43,122,84,.5)}
+.ocl.bad{background:rgba(250,233,230,.92);border-color:rgba(173,59,59,.5)}
+.clitem{border-bottom-color:rgba(255,255,255,.55)}
+/* 错题本 */
+.wcard{background:rgba(255,255,255,.6);border:1px solid rgba(255,255,255,.7);border-radius:16px;box-shadow:var(--sh-in)}
+.wcard .wt .tag{background:rgba(255,240,230,.85);color:#8d5228}
+.wsbar{background:rgba(16,26,36,.08)}
+.wsbar i{background:linear-gradient(90deg,#e0a06a,#b9542a)}
+/* 弹层：最大的两块玻璃。内容型弹层要够不透，否则背后的字会透成灰影 */
+.backdrop{background:rgba(12,20,28,.30);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.sheet{
+  background:rgba(253,254,255,.93);border:1px solid rgba(255,255,255,.9);border-bottom:0;
+  border-radius:28px 28px 0 0;
+  box-shadow:0 -12px 40px rgba(16,26,36,.2),inset 0 1px 0 rgba(255,255,255,.95);
+  -webkit-backdrop-filter:blur(26px) saturate(190%);backdrop-filter:blur(26px) saturate(190%);
+}
+.sheet h3{color:var(--ink)}
+.wh{border-bottom-color:rgba(255,255,255,.6)}
+.ww{color:var(--ink)}
+.wnote{background:rgba(251,241,220,.7);border-left-color:rgba(150,104,26,.55);border-radius:10px}
+.wctx .en,.wctx .zh,.wstat{color:var(--ink2)}
+.wex{background:rgba(255,255,255,.6);border:1px solid rgba(255,255,255,.7);border-radius:14px}
+.toast{
+  background:rgba(16,26,36,.82);color:#fff;border:1px solid rgba(255,255,255,.16);
+  border-radius:999px;box-shadow:0 12px 34px rgba(12,20,28,.28);
+  -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);
+}
+#tip{
+  background:rgba(16,26,36,.88);color:#fff;border:1px solid rgba(255,255,255,.16);border-radius:14px;
+  box-shadow:0 12px 30px rgba(12,20,28,.3);
+  -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);
+}
+#tip span{color:#dde4ec}
+/* 中文对照 / 抽屉 */
+body.zh .ptr{background:rgba(255,255,255,.5);border-left-color:rgba(173,74,34,.35);color:var(--ink2)}
+body.zh .q-zh{background:rgba(255,255,255,.55)}
+.zhtabs{background:transparent;border-bottom-color:rgba(255,255,255,.5)}
+.zhtab{background:rgba(255,255,255,.5);border:1px solid rgba(255,255,255,.65);color:var(--ink2)}
+.zhtab.on{background:linear-gradient(180deg,#b9542a,#96401d);border-color:transparent;color:#fff}
+html.drawer .col-quiz{
+  background:rgba(255,255,255,.86);border-top:1px solid rgba(255,255,255,.85);
+  box-shadow:0 -10px 34px rgba(16,26,36,.16);
+  -webkit-backdrop-filter:blur(28px) saturate(180%);backdrop-filter:blur(28px) saturate(180%);
+}
+html.drawer .quiz-handle{background:rgba(255,255,255,.72);border-bottom-color:rgba(255,255,255,.7);color:var(--accent)}
+select,input,textarea{
+  background:rgba(255,255,255,.7);border:1px solid rgba(255,255,255,.8);border-radius:14px;
+  box-shadow:var(--sh-in);color:var(--ink);
+}
+input:focus,textarea:focus,select:focus{outline:2px solid rgba(173,74,34,.35);outline-offset:1px}
+progress::-webkit-progress-bar{background:rgba(16,26,36,.08)}
+progress::-webkit-progress-value{background:linear-gradient(90deg,#e0a06a,#b9542a)}
+.dot{box-shadow:0 0 0 2px rgba(255,255,255,.7)}
+/* 轻动效 */
+#app{animation:screenIn .26s cubic-bezier(.22,.61,.36,1) both}
+@keyframes screenIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.sheet{animation:sheetIn .3s cubic-bezier(.22,.61,.36,1) both}
+@keyframes sheetIn{from{opacity:.55;transform:translateY(20px) scale(.995)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){
+  #app,.sheet{animation:none!important}
+  .btn,.icon-btn,.tool,.opt,.fopt,.readlink,.clb{transition:none!important}
+}
+/* 打印：玻璃全部落成白纸 */
+@media print{
+  body{background:#fff!important}
+  body::before{display:none!important}
+  .article,.card,.readlink,.q-block,.reader-head,.flash,.gloss,.wcard,.exp,.expfull{
+    background:#fff!important;box-shadow:none!important;border-color:#ddd!important;
+    -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+  }
+  .topbar,.sheet,.tool,.btn{box-shadow:none!important}
+}
 </style>
 </head>
 <body>
