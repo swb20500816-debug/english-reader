@@ -1208,6 +1208,17 @@ function mergeProgress(base,inc){
     st=inc.passages[k]||{};cur=out.passages[k]||{date:'',ans:{}};
     out.passages[k]={date:(st.date||'')>(cur.date||'')?st.date:cur.date,ans:Object.assign({},cur.ans||{},st.ans||{})};
   }
+  /* 每日统计也要合并：之前只合并 words/passages，merge() 拿不到 stats 就返回空，
+     于是每次同步/导入都会把「今日已复习」「连续天数」清零。同一天两边都有记录时取较大值，
+     不求和——否则同一台设备反复同步会把自己的一天算成好几天。 */
+  var bd=(base.stats&&base.stats.days)||{},id=(inc.stats&&inc.stats.days)||{},days={},d,a,c;
+  for(d in bd){a=bd[d]||{};days[d]={r:a.r||0,ok:a.ok||0,bad:a.bad||0}}
+  for(d in id){
+    c=id[d]||{};a=days[d];
+    days[d]=a?{r:Math.max(a.r,c.r||0),ok:Math.max(a.ok,c.ok||0),bad:Math.max(a.bad,c.bad||0)}
+             :{r:c.r||0,ok:c.ok||0,bad:c.bad||0};
+  }
+  out.stats={days:days};
   return out;
 }
 /* ===== 手机 ↔ 平板 自动同步：进度存进一个私有 Gist ===== */
